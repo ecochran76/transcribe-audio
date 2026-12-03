@@ -172,6 +172,12 @@ An anonymous label assigned to a set of utterances by a diarization process;
 it is an observation about the audio and is not necessarily one person.
 _Avoid_: Person, participant, identified speaker
 
+**Reviewed Speaker Assignment**:
+A human decision that all utterances under one Diarized Speaker label in a
+specific transcript revision belong to a canonical person. A person can have
+multiple assignments in that revision when diarization split their voice.
+_Avoid_: Speaker proposal, voice match, contact merge
+
 **Split Speaker**:
 A diarization error in which one person is represented by multiple diarized
 speakers in the same conversation.

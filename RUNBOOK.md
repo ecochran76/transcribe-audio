@@ -18824,3 +18824,28 @@ with the matching reviewed manager/tracker lineage4696a0773. Spec0006 and its
 closed-ticket ledger live there under qualification. Private service configs were
 checked for references to retiring worktrees; none found. Installed releases,
 405verified outputs,7held cases,resource limits and paused Speech remain unchanged.
+
+## Canonical speaker assignment design | 2026-12-02
+
+The operator confirmed ADR 0006 and the scope of Plan 0105. The plan covers
+reviewed canonical assignments through the single-operator API and MCP,
+revision-pinned readback, append-only corrections, and legacy compatibility.
+Implementation validation is pending.
+
+## Canonical speaker assignment backend accepted | 2026-12-02
+
+Plan 0105 and source tickets 0106–0108 closed on
+`implement/canonical-speaker-0105`. The coordinator implemented confirmation.
+Separate workers implemented correction and legacy compatibility in isolated
+checkouts. The public HTTP and actual stdio MCP calls share one catalog.
+
+One code-review pass from `0ba5f53` through `996a7fb` accepted one Standards
+finding about inherited HTTP proxy handling and one Spec finding about
+text-only labels overriding structured diarization. One TDD remediation pass
+produced red and green for both. Full local checks on clean `4b782b6` passed
+with 1,435 tests and four skips. The earlier diagnostic run had one
+managed-recording CLI fixture failure. That test passed alone on unchanged
+remote main and passed in the frozen full run. The offline CPU tiny.en CLI
+produced readable DOCX, TXT and JSON. Test commands, source and disposable
+receipt locations are in the execution ledger. Validation used local
+Linux/Python and a local qualification checkout in place of hosted Actions.

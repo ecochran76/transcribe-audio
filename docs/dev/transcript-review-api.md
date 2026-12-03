@@ -28,7 +28,10 @@ When `frontend/dist/` exists, the same server also serves the built React consol
 - `POST /api/conversations/<document_id>/first-pass-summary/run`: prepare and submit one selected-conversation initial-summary request in a single reviewed call. It requires `approval_token=SUBMIT_FIRST_PASS_SUMMARY_BATCH`, returns the prepared manifest and submitted batch metadata, and reports external action flags.
 - `POST /api/conversations/<document_id>/first-pass-summary/status`: poll a selected-conversation manifest and optionally materialize completed readouts with `materialize=true`, using the same manifest path confinement and source-document validation as submit.
 - `GET /api/conversations/<document_id>/identity-review`: selected-conversation speaker/contact review state and participant identity bundle. The bundle normalizes speaker labels, calendar attendees, matching-calendar participants, configured `gws` People/Contacts and Odollo contact candidates, local reviewed contacts, operator decisions, unresolved ambiguities, source profile metadata, and warnings.
-- `POST /api/conversations/<document_id>/identity-review`: record a local confirm/defer decision. Confirm writes contact and speaker-assignment rows plus an audit record; operator-created labels are stored as local contact provenance. Defer also queues a local `speaker_identity_review` item. It performs no external action.
+- `POST /api/conversations/<document_id>/identity-review` records legacy defer
+  or readout delegation for labels without canonical history. Defer queues a
+  local `speaker_identity_review` item. New named assignments use the reviewed
+  speaker assignment contract below.
 - `GET /api/person-repairs?limit=100&offset=0&q=...`: derive current canonical-name, ambiguity, duplicate, and compatible preferred/middle-name findings without mutation. `POST /api/person-repairs/<repair_id>` applies one exact stale-safe correction, merge, or distinct decision through the append-only identity ledger.
 - `GET /api/organization-repairs?limit=100&offset=0&q=...`: derive accepted-organization alias, unit, and related candidates without mutation. `POST /api/organization-repairs/<repair_id>` applies one exact stale-safe merge, parent, typed relationship, or distinct decision; name and acronym similarity never apply automatically.
 - `GET /api/conversations/<document_id>/context-workbench`: selected-conversation context/provenance state, including selected route, included/excluded provenance, warnings, confidence, participant identity state, proposed contact candidates, local context-contact selections, and existing contextual-readout linkage.
@@ -112,6 +115,63 @@ the reported run and evidence paths.
 - `GET /api/documents/<document_id>/context?chunk_index=5&context_chunks=1`: nearby transcript/readout context from stored chunks.
 - `GET /api/blobs/<blob_id>`: registered blob playback/download endpoint with `Range` support.
 - `GET /api/blobs/<blob_id>?download=1`: same blob as an attachment.
+
+## Reviewed Speaker Assignments
+
+Read `GET /api/conversations/<document_id>/identity-review` to obtain
+`source_document_id`, `transcript_revision`, and the exact speaker labels.
+`canonical_assignments` contains the current versioned decisions for that
+revision, including a clear decision with a null identity. Existing local
+decisions remain visible under `legacy_assignments`. Once a label has canonical
+history, its legacy record remains readable as historical evidence across
+transcript revisions. A reused label in a new revision requires fresh review.
+
+Search Contacts Receipts in the configured perspective and resolve the exact
+accepted, current individual. If the person is absent, complete Contacts
+Receipts' deduplication and creation flow there. Lookup can return provisional
+candidates. Wait for an accepted reference before submitting a reviewed
+assignment. Enrichment and biometric enrollment are separate workflows.
+
+Send `POST /api/conversations/<document_id>/speaker-assignments` with the
+existing trusted connector bearer, `TRANSCRIBE_CONTACTS_ACCESS_TOKEN`. Include
+these JSON fields.
+
+| Field | Meaning |
+| --- | --- |
+| `action` | `confirm`, `correct`, or `clear`. Defaults to `confirm`. |
+| `document_id` | Exact source transcript document ID from identity review. |
+| `transcript_revision` | Exact source transcript revision from identity review. |
+| `speaker_label` | Exact diarized label that was reviewed. |
+| `identity` | For confirm or correct, the reviewed `provider`, `perspective`, `kind`, `id`, and `revision`. Use `contacts-receipts` as the provider and `entity` as the reference kind. Omit the identity on clear. |
+| `reason` | Operator's reason for this decision. |
+| `request_id` | Stable ID for this exact decision request. |
+| `expected_version` | Zero for first confirmation, otherwise the version being corrected or cleared. |
+
+The first canonical confirmation of a legacy assignment also uses version
+zero. Review the identity explicitly and submit its exact reference.
+The returned decision contains its version and previous request ID. A conflict
+calls for a fresh read before a new decision. Retry an equivalent request
+with the same ID to recover its original result. A changed request using the
+same ID returns 409.
+
+Use `GET /api/conversations/<document_id>/speaker-assignments` for canonical
+history across transcript revisions and `legacy_history` from local audit
+records. An optional `check_person_request_id` with the connector bearer checks
+one historical person's current status separately. Basic history readback
+remains available if Contacts Receipts is unavailable. Proposal review,
+including the ready-proposal action, records evidence in a preprocessing
+sidecar. Confirm the canonical assignment separately through this contract.
+
+The stdio MCP adapter runs on the operator's workstation. Install its optional
+dependencies from `requirements-mcp.txt` and run `python transcript_mcp.py`
+with `--api-origin` set to the loopback API origin. Provide the connector bearer
+in the adapter's private environment, using the same variable name as the API.
+It exposes `speaker_assignment_read`, `speaker_assignment_history`,
+`speaker_assignment_confirm`, `speaker_assignment_correct`, and
+`speaker_assignment_clear`. The adapter forwards decisions to the same API
+and uses the same catalog. The MCP conversation document ID locates the
+conversation, while the source document ID and transcript revision pin the
+assignment target.
 
 ## Blob Contract
 
