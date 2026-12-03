@@ -1661,7 +1661,32 @@ def test_selected_first_pass_summary_run_endpoint_prepares_and_submits(tmp_path:
     assert FakeAuraCallHandler.requests[0]["metadata"]["workflow"] == "transcribe-audio-first-pass-summary"
 
 
-def test_speaker_identity_review_records_contact_and_defer_queue(tmp_path: Path) -> None:
+def seed_legacy_speaker_assignment(root, document_id, conversation_key):
+    """Insert one assignment and audit as they existed before canonical review."""
+    with transcript_api.connect(root) as con:
+        con.execute(
+            """
+            INSERT INTO speaker_assignments
+            (id, conversation_key, document_id, speaker_label, contact_id, contact_label,
+             status, created_at, updated_at)
+            VALUES ('legacy-local', ?, ?, 'Speaker A', 'local-alice', 'Alice Example',
+                    'confirmed', '2026-11-30', '2026-11-30')
+            """,
+            (conversation_key, document_id),
+        )
+        con.execute(
+            """
+            INSERT INTO speaker_assignment_audits
+            (id, assignment_id, conversation_key, document_id, speaker_label, action,
+             reviewer, payload_json, created_at)
+            VALUES ('legacy-audit', 'legacy-local', ?, ?, 'Speaker A', 'confirm',
+                    'operator', ?, '2026-11-30')
+            """,
+            (conversation_key, document_id, json.dumps({"contact_id": "local-alice"})),
+        )
+
+
+def test_speaker_identity_review_keeps_legacy_readback_and_defer_queue(tmp_path: Path) -> None:
     store_root = tmp_path / "store"
     state_root = tmp_path / "state"
     transcript_path = write_transcript_artifact(tmp_path)
@@ -1672,15 +1697,9 @@ def test_speaker_identity_review_records_contact_and_defer_queue(tmp_path: Path)
         embedding_model="debug-hash",
     )
 
-    confirmed = transcript_api.record_speaker_identity_review(
-        transcript.id,
-        root=store_root,
-        state_root=state_root,
-        speaker_label="Speaker A",
-        action="confirm",
-        contact_label="Alice Example",
-        reviewer="api-test",
-    )
+    initial = transcript_api.get_conversation_detail(transcript.id, root=store_root, state_root=state_root)
+    seed_legacy_speaker_assignment(store_root, transcript.id, initial["conversation"]["key"])
+    saved = transcript_api.get_conversation_detail(transcript.id, root=store_root, state_root=state_root)
     deferred = transcript_api.record_speaker_identity_review(
         transcript.id,
         root=store_root,
@@ -1699,8 +1718,7 @@ def test_speaker_identity_review_records_contact_and_defer_queue(tmp_path: Path)
     )
     queue = transcript_api.review_queue_summary(state_root=state_root, store_root=store_root, limit=20)
 
-    assert confirmed["status"] == "confirmed"
-    assert confirmed["identity_review"]["confirmed_count"] == 1
+    assert saved["identity_review"]["confirmed_count"] == 1
     assert deferred["status"] == "deferred"
     assert readout_delegated["status"] == "llm_readout"
     speaker_bucket = next(bucket for bucket in queue["buckets"] if bucket["id"] == "speaker_ids")
@@ -4131,6 +4149,249 @@ def test_contacts_receipts_distinguishes_candidates_and_exact_revisions(tmp_path
         else:
             raise AssertionError("Stale contact revision was accepted")
         assert [call[1]["perspectives"] for call in calls] == [["test-perspective"]] * 3
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_canonical_speaker_confirmation_api_and_mcp(tmp_path, monkeypatch):
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+
+    native_id = "12345678-1234-4234-8234-123456789abc"
+    reference = {"id": native_id, "kind": "entity", "revision": "7"}
+    identity = {**reference, "provider": "contacts-receipts", "perspective": "test-perspective"}
+    entity = {
+        "entity_kind": "individual", "name": "Example Person", "state": "accepted",
+        "requested_anchor": reference, "projection_state": "current",
+    }
+
+    provider_status = 200
+    provider_calls = []
+
+    def provider_call(url, **kwargs):
+        provider_calls.append(url)
+        return nullcontext(SimpleNamespace(
+            status_code=provider_status, iter_content=lambda size: iter([json.dumps(entity).encode()]),
+        ))
+
+    monkeypatch.setattr("requests.post", provider_call)
+    monkeypatch.setenv("TRANSCRIBE_CONTACTS_URL", "https://contacts.example")
+    monkeypatch.setenv("TRANSCRIBE_CONTACTS_TOKEN", "provider-token")
+    monkeypatch.setenv("TRANSCRIBE_CONTACTS_PERSPECTIVE", "test-perspective")
+    monkeypatch.setenv("TRANSCRIBE_CONTACTS_ACCESS_TOKEN", "consumer-token")
+    root = tmp_path / "store"
+    artifact = write_transcript_artifact(tmp_path)
+    payload = json.loads(artifact.read_text())
+    payload["utterances"].append({**payload["utterances"][0], "speaker": "Speaker B"})
+    payload["transcript_text"] += "\nPhantom [0.00s - 1.00s]: Text only."
+    artifact.write_text(json.dumps(payload))
+
+    def ingest():
+        return transcript_store.ingest_artifact(
+            artifact, root=root, embedding_provider="debug-hash", embedding_model="debug-hash",
+        ).id
+
+    document = ingest()
+    server = transcript_api.TranscriptApiServer(
+        ("127.0.0.1", 0), transcript_api.TranscriptApiHandler,
+        store_root=root, embedding_provider="debug-hash", embedding_model="debug-hash",
+        state_root=tmp_path / "state", quiet=True,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        origin = f"http://127.0.0.1:{server.server_address[1]}"
+        base = f"{origin}/api/conversations/{document}"
+
+        def read():
+            with urlopen(base + "/identity-review", timeout=5) as response:
+                return json.load(response)
+
+        def history(check_request=None):
+            url = base + "/speaker-assignments"
+            if check_request:
+                url += f"?check_person_request_id={check_request}"
+            with urlopen(Request(url, headers={"Authorization": "Bearer consumer-token"}), timeout=5) as response:
+                return json.load(response)
+
+        def assert_legacy_conflict(label, action, code):
+            try:
+                post({"speaker_label": label, "action": action, "contact_label": "Bypass"}, route="identity-review")
+            except HTTPError as error:
+                assert error.code == 409
+                assert json.load(error)["error"] == code
+            else:
+                raise AssertionError("Legacy route accepted an invalid decision")
+
+        def post(body, *, route="speaker-assignments"):
+            request = Request(base + "/" + route, json.dumps(body).encode(), {
+                "Content-Type": "application/json", "Authorization": "Bearer consumer-token",
+            })
+            with urlopen(request, timeout=5) as response:
+                return json.load(response)
+
+        initial = read()
+        body = {
+            "document_id": document, "transcript_revision": initial["transcript_revision"],
+            "speaker_label": "Speaker A", "identity": identity, "reason": "Reviewed",
+            "request_id": "confirm-a", "expected_version": 0,
+        }
+        for changes, code in [
+            ({"speaker_label": "Missing"}, 422),
+            ({"speaker_label": "Phantom"}, 422),
+            ({"transcript_revision": "stale"}, 409),
+            ({"identity": {**identity, "revision": "6"}}, 409),
+            ({"identity": {**identity, "perspective": "other"}}, 409),
+        ]:
+            try:
+                post({**body, **changes})
+            except HTTPError as error:
+                assert error.code == code
+            else:
+                raise AssertionError("Invalid assignment succeeded")
+        entity["state"] = "provisional"
+        try:
+            post(body)
+        except HTTPError as error:
+            assert error.code == 409
+        else:
+            raise AssertionError("Provisional identity was accepted")
+        entity["state"] = "accepted"
+        assert read()["canonical_history"] == []
+        seed_legacy_speaker_assignment(root, document, initial["conversation_key"])
+        legacy = read()
+        assert legacy["speakers"][0]["assignment"]["contact_id"] == "local-alice"
+        for label in ("Speaker A", "Speaker B"):
+            assert_legacy_conflict(label, "confirm", "speaker_canonical_assignment_required")
+        decision = post(body)
+        assert decision["identity"] == {**identity, "name": "Example Person", "entity_kind": "individual"}
+        assert read()["speakers"][0]["status"] == "confirmed"
+        assert_legacy_conflict("Speaker A", "defer", "speaker_canonical_history_conflict")
+
+        mcp_python = os.getenv("TRANSCRIBE_TEST_MCP_PYTHON")
+        second = {**body, "speaker_label": "Speaker B", "request_id": "confirm-b"}
+        if mcp_python:
+            second.pop("expected_version")
+            program = """
+import asyncio, json, sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+async def main():
+    script, origin, doc, body = sys.argv[1:]
+    params = StdioServerParameters(command=sys.executable, args=[script, "--api-origin", origin],
+                                  env={"TRANSCRIBE_CONTACTS_ACCESS_TOKEN": "consumer-token",
+                                       "http_proxy": "http://127.0.0.1:1", "no_proxy": ""})
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            written = await session.call_tool("speaker_assignment_confirm", {
+                "conversation_document_id": doc, **json.loads(body)})
+            assert not written.isError, written
+            read = await session.call_tool("speaker_assignment_read", {"conversation_document_id": doc})
+            assert not read.isError, read
+            assert len(read.structuredContent["canonical_assignments"]) == 2
+            action = {"conversation_document_id": doc, **json.loads(body)}
+            corrected = await session.call_tool("speaker_assignment_correct", {
+                **action, "request_id": "mcp-correct", "expected_version": 1})
+            assert not corrected.isError, corrected
+            assert corrected.structuredContent["version"] == 2
+            action.pop("identity")
+            cleared = await session.call_tool("speaker_assignment_clear", {
+                **action, "request_id": "mcp-clear", "expected_version": 2})
+            assert not cleared.isError, cleared
+            assert cleared.structuredContent["identity"] is None
+            history = await session.call_tool("speaker_assignment_history", {
+                "conversation_document_id": doc, "check_person_request_id": "mcp-correct"})
+            assert not history.isError, history
+            assert history.structuredContent["person_status"]["status"] == "current"
+            assert len(history.structuredContent["canonical_history"]) == 4
+
+asyncio.run(main())
+"""
+            subprocess.run([
+                mcp_python, "-c", program, str(Path(transcript_api.__file__).with_name("transcript_mcp.py")),
+                origin, document, json.dumps(second),
+            ], check=True, timeout=30)
+        else:
+            post(second)
+        assert len(read()["canonical_assignments"]) == 2
+
+        corrected = {
+            **body, "action": "correct", "request_id": "correct-a",
+            "reason": "Rechecked the person reference", "expected_version": 1,
+            "identity": {**identity, "revision": "8"},
+        }
+        reference["revision"] = "8"
+        correction = post(corrected)
+        assert correction["version"] == 2
+        assert correction["previous_request_id"] == "confirm-a"
+        assert correction["identity"]["revision"] == "8"
+
+        assert history("confirm-a")["person_status"] == {
+            "request_id": "confirm-a", "status": "changed", "current_revision": "8",
+        }
+        provider_status = 503
+        assert history("confirm-a")["person_status"] == {
+            "request_id": "confirm-a", "status": "unknown",
+        }
+        offline_calls = len(provider_calls)
+        assert post(corrected) == correction
+        assert read()["canonical_history"][0] == decision
+
+        try:
+            post({**corrected, "reason": "Changed request payload"})
+        except HTTPError as error:
+            assert error.code == 409
+        else:
+            raise AssertionError("A changed payload reused a request ID")
+
+        clear = {
+            key: value for key, value in corrected.items() if key != "identity"
+        }
+        clear.update(action="clear", request_id="clear-a", expected_version=2, reason="Uncertain")
+        def attempt_clear(candidate):
+            try:
+                return post(candidate)
+            except HTTPError as error:
+                return error.code
+
+        other = {**clear, "request_id": "competing-clear"}
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(attempt_clear, (clear, other)))
+        assert outcomes.count(409) == 1
+        cleared = next(outcome for outcome in outcomes if isinstance(outcome, dict))
+        winning_request = clear if cleared["request_id"] == "clear-a" else other
+        assert cleared["version"] == 3
+        assert cleared["previous_request_id"] == "correct-a"
+        assert cleared["identity"] is None
+        assert post(winning_request) == cleared
+        for action in ("defer", "llm_readout"):
+            assert_legacy_conflict("Speaker A", action, "speaker_canonical_history_conflict")
+        assert read()["speakers"][0]["status"] == "pending"
+        assert read()["speakers"][0]["assignment"] is None
+        assert len(provider_calls) == offline_calls
+
+        payload["transcript_text"] += " Revised."
+        artifact.write_text(json.dumps(payload))
+        assert ingest() == document
+        revised = read()
+        assert revised["canonical_assignments"] == []
+        assert revised["speakers"][0]["assignment"] is None
+        assert revised["legacy_assignments"][0]["contact_id"] == "local-alice"
+        historical = history()
+        assert historical["canonical_history"][:3] == [decision, correction, cleared]
+        assert historical["legacy_history"][0]["id"] == "legacy-audit"
+        assert_legacy_conflict("Speaker A", "defer", "speaker_canonical_history_conflict")
+        provider_status = 200
+        fresh = post({
+            **body, "request_id": "revised-a", "transcript_revision": revised["transcript_revision"],
+            "identity": {**identity, "revision": "8"},
+        })
+        assert fresh["version"] == 1
+        assert fresh["previous_request_id"] is None
     finally:
         server.shutdown()
         server.server_close()

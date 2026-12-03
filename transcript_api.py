@@ -30,6 +30,7 @@ import acoustic_shadow_evidence
 import codex_app_server_client
 import conversation_identity_policy
 import conversation_processing
+import canonical_speaker_assignment
 from contacts_receipts_client import ContactsLookupError, ContactsReceiptsLookup
 import identity_review_workflow
 import participant_identity
@@ -502,6 +503,127 @@ def write_participant_identity_bundle_cache(
     return str(path)
 
 
+def canonical_speaker_conversation_key(connection, document_id):
+    selected = connection.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
+    if selected is None:
+        raise ContactsLookupError("speaker_conversation_not_found", HTTPStatus.NOT_FOUND)
+    return conversation_source_key(selected)
+
+
+def canonical_speaker_target(connection, document_id):
+    key = canonical_speaker_conversation_key(connection, document_id)
+    rows = connection.execute(
+        """
+        SELECT * FROM documents
+        WHERE kind = 'transcript' AND (source_path = ? OR (source_path = '' AND id = ?))
+        ORDER BY COALESCE(NULLIF(generated_at, ''), updated_at) DESC, updated_at DESC
+        """,
+        (key, key),
+    ).fetchall()
+    if not rows:
+        raise ContactsLookupError("speaker_transcript_missing", HTTPStatus.CONFLICT)
+    return key, latest_document(rows)
+
+
+def record_canonical_speaker(document_id, body, *, root, authorization):
+    lookup = ContactsReceiptsLookup(authorization)
+    request = canonical_speaker_assignment.decision_request(body)
+    intent = canonical_speaker_assignment.canonical_json({"conversation": document_id, **request})
+    with connect(root) as connection:
+        init_db(connection)
+        canonical_speaker_assignment.initialize(connection)
+        cached = canonical_speaker_assignment.replay(connection, request["request_id"], intent)
+        if cached is not None:
+            return cached
+    requested = request.get("identity")
+    identity = None
+    if requested is not None:
+        if requested["perspective"] != lookup.perspective:
+            raise ContactsLookupError("speaker_identity_perspective_conflict", HTTPStatus.CONFLICT)
+        resolved = lookup.exact(requested["id"], requested["revision"])
+        if resolved["qualification"] != "exact" or resolved["kind"] != "individual":
+            raise ContactsLookupError("speaker_identity_ineligible", HTTPStatus.CONFLICT)
+        identity = {**requested, "name": resolved["name"], "entity_kind": resolved["kind"]}
+    with connect(root) as connection:
+        canonical_speaker_assignment.initialize(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        cached = canonical_speaker_assignment.replay(connection, request["request_id"], intent)
+        if cached is not None:
+            return cached
+        key, transcript = canonical_speaker_target(connection, document_id)
+        target = (key, transcript["id"], transcript["artifact_sha256"])
+        if target[1:] != (request["document_id"], request["transcript_revision"]):
+            raise ContactsLookupError("speaker_transcript_revision_conflict", HTTPStatus.CONFLICT)
+        payload = parse_object_json(transcript["json_payload"])
+        utterances = payload.get("utterances")
+        structured_turns = utterances if isinstance(utterances, list) else []
+        labels = {
+            participant_identity.normalize_string(turn.get("speaker"))
+            for turn in structured_turns
+            if isinstance(turn, dict)
+        } - {""}
+        if not labels:
+            labels = set(participant_identity.speaker_labels_from_transcript({
+                "json_payload": payload, "text_content": transcript["text_content"],
+            }))
+        if request["speaker_label"] not in labels:
+            raise ContactsLookupError("speaker_label_not_found", HTTPStatus.UNPROCESSABLE_ENTITY)
+        return canonical_speaker_assignment.append_decision(
+            connection, target, request=request, identity=identity, timestamp=utcish_now(), intent=intent
+        )
+
+
+def canonical_speaker_history(document_id, *, root):
+    with connect(root) as connection:
+        init_db(connection)
+        canonical_speaker_assignment.initialize(connection)
+        connection.execute("BEGIN")
+        key = canonical_speaker_conversation_key(connection, document_id)
+        legacy_audits = connection.execute(
+            """
+            SELECT * FROM speaker_assignment_audits WHERE conversation_key = ?
+            ORDER BY created_at, id
+            """,
+            (key,),
+        ).fetchall()
+        legacy_history = []
+        for row in legacy_audits:
+            audit = dict(row)
+            audit["payload"] = parse_object_json(audit.pop("payload_json"))
+            legacy_history.append(audit)
+        return {
+            "conversation_key": key,
+            "canonical_history": canonical_speaker_assignment.conversation_history(connection, key),
+            "legacy_history": legacy_history,
+        }
+
+
+def canonical_speaker_person_status(history, request_id, authorization):
+    decision = next((item for item in history if item["request_id"] == request_id), None)
+    if decision is None or decision["identity"] is None:
+        raise ContactsLookupError("speaker_person_reference_not_found", HTTPStatus.NOT_FOUND)
+    reviewed = decision["identity"]
+    result = {"request_id": request_id, "status": "unknown"}
+    try:
+        lookup = ContactsReceiptsLookup(authorization)
+    except ContactsLookupError as exc:
+        if exc.status == HTTPStatus.FORBIDDEN:
+            raise
+        return result
+    if lookup.perspective != reviewed["perspective"]:
+        return result
+    try:
+        current = lookup.exact(reviewed["id"], None)
+    except ContactsLookupError:
+        return result
+    revision = current["reference"]["revision"]
+    if current["qualification"] != "exact" or current["kind"] != "individual":
+        status = "ineligible"
+    else:
+        status = "current" if revision == reviewed["revision"] else "changed"
+    return {**result, "status": status, "current_revision": revision}
+
+
 def conversation_identity_review(
     *,
     conversation_key: str,
@@ -513,13 +635,37 @@ def conversation_identity_review(
     resolved_state_root = state_root or DEFAULT_STATE_DIR.expanduser()
     with connect(root) as con:
         init_db(con)
+        canonical_speaker_assignment.initialize(con)
+        con.execute("BEGIN")
         contact_rows = con.execute("SELECT * FROM contacts ORDER BY updated_at DESC, label LIMIT 50").fetchall()
         assignment_rows = con.execute(
             "SELECT * FROM speaker_assignments WHERE conversation_key = ? ORDER BY speaker_label",
             (conversation_key,),
         ).fetchall()
+        transcript_revision = (source_document or {}).get("artifact_sha256", "")
+        history = canonical_speaker_assignment.decisions(
+            con, (conversation_key, (source_document or {}).get("id", ""), transcript_revision)
+        )
+        canonical_labels = canonical_speaker_assignment.historical_labels(con, conversation_key)
+    canonical_assignments = {decision["speaker_label"]: decision for decision in history}
     contacts = [contact_row_summary(row) for row in contact_rows]
-    assignments = {row["speaker_label"]: assignment_row_summary(row) for row in assignment_rows}
+    legacy_assignments = [assignment_row_summary(row) for row in assignment_rows]
+    assignments = {
+        assignment["speaker_label"]: assignment
+        for assignment in legacy_assignments
+        if assignment["speaker_label"] not in canonical_labels
+    }
+    for label, decision in canonical_assignments.items():
+        identity = decision["identity"]
+        if identity is None:
+            continue
+        assignments[label] = {
+            "speaker_label": label,
+            "status": "confirmed",
+            "contact_id": identity["id"],
+            "contact_label": identity["name"],
+            "updated_at": decision["recorded_at"],
+        }
     source_payload = source_document.get("json_payload") if source_document and isinstance(source_document.get("json_payload"), dict) else {}
     identity_bundle, cache_meta = cached_participant_identity_bundle(
         conversation_key=conversation_key,
@@ -565,6 +711,10 @@ def conversation_identity_review(
         "conversation_key": conversation_key,
         "source_document_id": source_document.get("id") if source_document else "",
         "speakers": speakers,
+        "transcript_revision": transcript_revision,
+        "canonical_assignments": list(canonical_assignments.values()),
+        "canonical_history": history,
+        "legacy_assignments": legacy_assignments,
         "contacts": contacts[:20],
         "participants": participants,
         "identity_bundle": identity_bundle,
@@ -2446,9 +2596,6 @@ def record_speaker_identity_review(
     state_root: Path,
     speaker_label: str,
     action: str,
-    contact_label: str = "",
-    contact_id: str = "",
-    email: str = "",
     reviewer: str = "operator",
     note: str = "",
 ) -> dict[str, Any]:
@@ -2456,47 +2603,24 @@ def record_speaker_identity_review(
         raise ValueError("Speaker identity action must be confirm, defer, or llm_readout.")
     if not speaker_label.strip():
         raise ValueError("Missing required speaker_label.")
+    if action == "confirm":
+        raise ContactsLookupError("speaker_canonical_assignment_required", HTTPStatus.CONFLICT)
     detail = get_conversation_detail(document_id, root=root, state_root=state_root)
     conversation_key = str(detail["conversation"]["key"])
     source_document = detail.get("transcript_document") or detail.get("selected_document") or {}
     now = utcish_now()
     assignment_id = stable_id("speaker-assignment", conversation_key, speaker_label)
-    resolved_contact_id = ""
-    resolved_contact_label = ""
-    status = "deferred"
-    evidence: list[dict[str, Any]] = []
-    if action == "confirm":
-        resolved_contact_label = contact_label.strip() or speaker_label.strip()
-        resolved_contact_id = contact_id.strip() or stable_id("contact", resolved_contact_label.lower(), email.lower())
-        status = "confirmed"
-        evidence.append({"source": "operator_review", "note": note})
-    elif action == "llm_readout":
-        status = "llm_readout"
-        evidence.append({"source": "operator_readout_delegation", "note": note})
-    else:
-        evidence.append({"source": "operator_defer", "note": note})
+    status, source = (
+        ("llm_readout", "operator_readout_delegation")
+        if action == "llm_readout"
+        else ("deferred", "operator_defer")
+    )
     with connect(root) as con:
         init_db(con)
-        if action == "confirm":
-            con.execute(
-                """
-                INSERT INTO contacts (id, label, email, external_ref, metadata_json, created_at, updated_at)
-                VALUES (?, ?, ?, '', ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET
-                  label = excluded.label,
-                  email = excluded.email,
-                  metadata_json = excluded.metadata_json,
-                  updated_at = excluded.updated_at
-                """,
-                (
-                    resolved_contact_id,
-                    resolved_contact_label,
-                    email.strip(),
-                    json.dumps({"source": "operator_created", "reviewer": reviewer}, sort_keys=True),
-                    now,
-                    now,
-                ),
-            )
+        canonical_speaker_assignment.initialize(con)
+        con.execute("BEGIN IMMEDIATE")
+        if speaker_label in canonical_speaker_assignment.historical_labels(con, conversation_key):
+            raise ContactsLookupError("speaker_canonical_history_conflict", HTTPStatus.CONFLICT)
         con.execute(
             """
             INSERT INTO speaker_assignments (
@@ -2518,11 +2642,11 @@ def record_speaker_identity_review(
                 conversation_key,
                 source_document.get("id") or document_id,
                 speaker_label,
-                resolved_contact_id,
-                resolved_contact_label,
+                "",
+                "",
                 status,
-                1.0 if action == "confirm" else None,
-                json.dumps(evidence, sort_keys=True),
+                None,
+                json.dumps([{"source": source, "note": note}], sort_keys=True),
                 now,
                 now,
             ),
@@ -2545,14 +2669,7 @@ def record_speaker_identity_review(
                 action,
                 reviewer,
                 note,
-                json.dumps(
-                    {
-                        "contact_id": resolved_contact_id,
-                        "contact_label": resolved_contact_label,
-                        "email": email,
-                    },
-                    sort_keys=True,
-                ),
+                json.dumps({"contact_id": "", "contact_label": "", "email": ""}, sort_keys=True),
                 now,
             ),
         )
@@ -5846,6 +5963,15 @@ class TranscriptApiHandler(BaseHTTPRequestHandler):
                     return
             if parsed.path.startswith("/api/conversations/"):
                 parts = [unquote(part) for part in parsed.path.split("/") if part]
+                if len(parts) == 4 and parts[3] == "speaker-assignments":
+                    history = canonical_speaker_history(parts[2], root=self.store_root)
+                    check = first(params, "check_person_request_id")
+                    if check:
+                        history["person_status"] = canonical_speaker_person_status(
+                            history["canonical_history"], check, self.headers.get("Authorization")
+                        )
+                    self.write_json(history)
+                    return
                 if len(parts) == 4 and parts[3] == "identity-review":
                     self.write_json(
                         get_conversation_detail(parts[2], root=self.store_root, state_root=self.state_root)["identity_review"]
@@ -6313,6 +6439,12 @@ class TranscriptApiHandler(BaseHTTPRequestHandler):
                     return
             if parsed.path.startswith("/api/conversations/"):
                 parts = [unquote(part) for part in parsed.path.split("/") if part]
+                if len(parts) == 4 and parts[3] == "speaker-assignments":
+                    self.write_json(record_canonical_speaker(
+                        parts[2], self.read_json_body(), root=self.store_root,
+                        authorization=self.headers.get("Authorization")
+                    ), status=HTTPStatus.CREATED)
+                    return
                 if len(parts) == 4 and parts[3] == "identity-review":
                     body = self.read_json_body()
                     self.write_json(
@@ -6322,9 +6454,6 @@ class TranscriptApiHandler(BaseHTTPRequestHandler):
                             state_root=self.state_root,
                             speaker_label=str(body.get("speaker_label") or ""),
                             action=str(body.get("action") or ""),
-                            contact_label=str(body.get("contact_label") or ""),
-                            contact_id=str(body.get("contact_id") or ""),
-                            email=str(body.get("email") or ""),
                             reviewer=str(body.get("reviewer") or "operator"),
                             note=str(body.get("note") or ""),
                         ),
@@ -7156,6 +7285,8 @@ class TranscriptApiHandler(BaseHTTPRequestHandler):
                 self.write_error(HTTPStatus.NOT_FOUND, "Not found")
                 return
             self.write_error(HTTPStatus.NOT_FOUND, "Not found")
+        except ContactsLookupError as exc:
+            self.write_error(exc.status, str(exc))
         except (
             identity_review_workflow.StaleReviewSubmission,
             identity_review_workflow.StaleMailHypothesisReview,

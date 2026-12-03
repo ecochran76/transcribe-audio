@@ -1,0 +1,105 @@
+{
+  "spec": "0105-2026-12-02-canonical-speaker-assignment-backend.md",
+  "branch": "implement/canonical-speaker-0105",
+  "base": "0ba5f53fc0b2b73bc2137ca44c1dadc2455001a8",
+  "checkpoint_by_local": "2026-12-02T16:54:52-06:00",
+  "tickets": {
+    "0106": {
+      "state": "validated",
+      "owner": "coordinator",
+      "blockers": [],
+      "result": "43b9a48",
+      "validation": "64 transcript API tests passed with actual stdio MCP, plus fast hook"
+    },
+    "0107": {
+      "state": "validated",
+      "blockers": [
+        "0106"
+      ],
+      "owner": "correction worker",
+      "base": "43b9a48",
+      "worktree": "/home/ecochran76/worktrees/transcribe-0107",
+      "paths": [
+        "canonical_speaker_assignment.py",
+        "transcript_api.py",
+        "transcript_mcp.py",
+        "tests/test_transcript_api.py"
+      ],
+      "worker_handle": "/root/ticket0107",
+      "worker_result": "89da7a649c25f02b14cfa817c4f401c0cda2a8a2",
+      "integrated": "bc5bf03",
+      "validation": "2 focused tests passed with actual stdio MCP at integration tip; worker full transcript API 64 passed"
+    },
+    "0108": {
+      "state": "validated",
+      "blockers": [
+        "0107"
+      ],
+      "owner": "legacy worker",
+      "base": "bc5bf03",
+      "worktree": "/home/ecochran76/worktrees/transcribe-0108",
+      "worker_handle": "/root/ticket0108",
+      "paths": [
+        "canonical_speaker_assignment.py",
+        "transcript_api.py",
+        "tests/test_transcript_api.py",
+        "docs/dev/transcript-review-api.md",
+        "README.md"
+      ],
+      "worker_result": "107e8b0b138eae5d70ebc659f8fd74036043f8a6",
+      "integrated": "a28a4c1",
+      "validation": "2 focused tests passed with actual stdio MCP on integration tip; worker API and preprocessing 73 passed before final snapshot refinement"
+    }
+  },
+  "review": {
+    "base": "0ba5f53fc0b2b73bc2137ca44c1dadc2455001a8",
+    "reviewed_tip": "996a7fb3e83d3c31053cba8b8bae3c9ed37b3f4c",
+    "broad_passes": 1,
+    "remediation_passes": 1,
+    "findings": [
+      {
+        "axis": "Standards",
+        "severity": "blocking",
+        "finding": "Local MCP HTTP connections inherited HTTP proxy configuration despite the loopback-only contract.",
+        "resolution": "Explicitly disable proxy handling in the loopback opener."
+      },
+      {
+        "axis": "Spec",
+        "severity": "blocking",
+        "finding": "A formatted text-only label could be bound even when structured diarization excluded it.",
+        "resolution": "Prefer structured diarized labels and use formatted text for legacy fallback."
+      }
+    ],
+    "tdd": {
+      "command": "TRANSCRIBE_TEST_MCP_PYTHON=/tmp/transcribe-0105-mcp-venv/bin/python python -m pytest -q tests/test_transcript_api.py -k canonical_speaker_confirmation --tb=short",
+      "red": [
+        "Unexpected success binding a text-only label",
+        "MCP confirmation timed out through configured proxy"
+      ],
+      "green": "1 passed with actual stdio and both regressions"
+    }
+  },
+  "integration_tip_at_last_checkpoint": "4b782b623b91058d012937cf6bb6c4edad6322a6",
+  "validation": {
+    "ticket_0106_api_command": "TRANSCRIBE_TEST_MCP_PYTHON=/tmp/transcribe-0105-mcp-venv/bin/python python -m pytest -q tests/test_transcript_api.py",
+    "ticket_0106_api_result": "64 passed in 30.40s; initial MCP response lacked structuredContent, corrected typed result and reran",
+    "smoke_command": "HF_HUB_OFFLINE=1 python faster_whisper_transcribe.py /tmp/transcribe-0105-smoke/assignment-smoke.wav --model tiny.en --device cpu --compute-type int8 --cpu-threads 2 --no-batch --language en --text-output --no-speaker-labels",
+    "smoke_result": "DOCX and TXT contain identical nonempty decoded text; JSON emitted; tiny.en wording differs from generated script",
+    "pre_review_regressions": "67 API and knowledge projection tests passed",
+    "preliminary_full_diagnostic": "1434 passed, 4 skipped, 1 failed in managed recording CLI export fixture while integration HEAD advanced. Isolated unchanged origin baseline node passes. Final frozen-tip full run required.",
+    "frozen_tip_full": {
+      "command": "TRANSCRIBE_TEST_MCP_PYTHON=/tmp/transcribe-0105-mcp-venv/bin/python python scripts/check_local.py --full --qualification-root /home/ecochran76/workspace.local/localai/qualification --receipt /tmp/transcribe-0105-final-full.json",
+      "result": "1435 passed, 4 skipped in 242.51s; lint and 26 policy pointers passed",
+      "source_commit": "4b782b623b91058d012937cf6bb6c4edad6322a6",
+      "clean_and_frozen": true,
+      "receipt": "/tmp/transcribe-0105-final-full.json"
+    },
+    "final_smoke": "Reran the documented offline tiny.en smoke against frozen tip in /tmp/transcribe-0105-final-smoke. DOCX and TXT contain matching nonempty decoded text and JSON contains transcript_text."
+  },
+  "tracker": {
+    "0106": "closed",
+    "0107": "closed",
+    "0108": "closed",
+    "0105": "closed"
+  }
+}
