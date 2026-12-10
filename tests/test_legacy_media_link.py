@@ -81,3 +81,22 @@ def test_cli_media_link_dry_run_reports_status(tmp_path: Path, capsys) -> None:
     payload = json.loads(stdout.split(legacy_media_link.LEGACY_MEDIA_LINK_JSON_STDOUT_PREFIX)[0])
     assert payload["dry_run"] is True
     assert payload["by_status"] == {"no_match": 1}
+
+
+def test_linker_leaves_generic_match_unresolved_without_changing_artifact(tmp_path: Path) -> None:
+    root = tmp_path / "store"
+    source = tmp_path / "Board Meeting My recording 17 Transcript.docx"
+    artifact = write_json(tmp_path / "legacy.transcript.json", legacy_payload(source))
+    original_bytes = artifact.read_bytes()
+    media = tmp_path / "Recording.m4a"
+    media.write_bytes(b"unrelated media")
+    index = tmp_path / "media-index.txt"
+    index.write_text(str(media), encoding="utf-8")
+    transcript_store.ingest_artifact(artifact, root=root, embedding_provider="debug-hash")
+
+    planned = legacy_media_link.plan_media_links(root=root, media_index_files=[index])
+    results = legacy_media_link.apply_media_links(planned, root=root, embedding_provider="debug-hash")
+
+    assert planned[0]["status"] == "no_match"
+    assert results[0]["result"] == "skipped"
+    assert artifact.read_bytes() == original_bytes

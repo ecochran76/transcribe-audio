@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 from docx import Document
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -187,3 +189,70 @@ def test_legacy_import_dedupes_batch_titles(tmp_path: Path) -> None:
 
     assert statuses[str(first.resolve())] == "convert"
     assert statuses[str(duplicate.resolve())] == "duplicate_in_batch"
+
+
+def test_generic_recording_does_not_match_a_named_transcript(tmp_path: Path) -> None:
+    transcript = tmp_path / "Board Meeting My recording 17 Transcript.docx"
+    generic_media = tmp_path / "Recording.m4a"
+
+    assert legacy_transcript_import.find_matching_media(transcript, [generic_media]) == ""
+
+
+def test_exact_recording_wins_over_an_earlier_partial_name(tmp_path: Path) -> None:
+    transcript = tmp_path / "Board Meeting My recording 17 Transcript.docx"
+    short = tmp_path / "My recording 17.m4a"
+    exact = tmp_path / "Board Meeting My recording 17.m4a"
+
+    assert legacy_transcript_import.find_matching_media(transcript, [short, exact]) == str(exact.resolve())
+
+
+@pytest.mark.parametrize("names", [
+    ("a/Board Meeting My recording 17.m4a", "b/Board Meeting My recording 17.wav"),
+    ("My recording 17.m4a", "Board Meeting.wav"),
+])
+def test_ambiguous_recording_names_remain_unresolved(tmp_path: Path, names: tuple[str, str]) -> None:
+    transcript = tmp_path / "Board Meeting My recording 17 Transcript.docx"
+    candidates = [tmp_path / name for name in names]
+
+    assert legacy_transcript_import.find_matching_media(transcript, candidates) == ""
+
+
+def test_recording_number_is_not_a_partial_number_match(tmp_path: Path) -> None:
+    transcript = tmp_path / "Board Meeting My recording 17 Transcript.docx"
+    other_recording = tmp_path / "My recording 1.m4a"
+
+    assert legacy_transcript_import.find_matching_media(transcript, [other_recording]) == ""
+
+
+def test_generic_transcript_does_not_select_a_more_specific_recording(tmp_path: Path) -> None:
+    transcript = tmp_path / "Recording Transcript.txt"
+    named_media = tmp_path / "Board Meeting Recording.m4a"
+
+    assert legacy_transcript_import.find_matching_media(transcript, [named_media]) == ""
+
+
+def test_legacy_import_does_not_persist_a_generic_media_association(tmp_path: Path) -> None:
+    transcript = tmp_path / "Board Meeting My recording 17 Transcript.txt"
+    transcript.write_text("Speaker A: Meeting notes.", encoding="utf-8")
+    (tmp_path / "Recording.m4a").write_bytes(b"unrelated media")
+    root = tmp_path / "store"
+
+    planned = legacy_transcript_import.plan_legacy_import(
+        [transcript], root=root, media_roots=[tmp_path], embedding_provider="debug-hash"
+    )
+    results = legacy_transcript_import.apply_legacy_import(
+        planned, root=root, embedding_provider="debug-hash"
+    )
+    documents = transcript_api.list_documents(root=root)["items"]
+    document = transcript_api.get_document(documents[0]["id"], root=root)
+
+    assert results[0]["result"] == "inserted"
+    assert document["media_blob"] == {}
+    assert document["blobs"] == []
+
+
+def test_distinctive_short_name_and_repeated_paths_remain_usable(tmp_path: Path) -> None:
+    transcript = tmp_path / "Board Meeting My recording 17 Transcript.docx"
+    media = tmp_path / "My recording 17.m4a"
+
+    assert legacy_transcript_import.find_matching_media(transcript, [media, media]) == str(media.resolve())

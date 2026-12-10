@@ -18849,3 +18849,16 @@ remote main and passed in the frozen full run. The offline CPU tiny.en CLI
 produced readable DOCX, TXT and JSON. Test commands, source and disposable
 receipt locations are in the execution ledger. Validation used local
 Linux/Python and a local qualification checkout in place of hosted Actions.
+
+## 2026-12-10 | Plan0109 source association diagnosis
+
+A deterministic read-only live check found a transcript whose last speech clock
+exceeds its hash-verified claimed original; a full-duration control passes. The
+minimal public matcher repro selects a generic Recording.m4a from a named
+transcript and changes its result with candidate order. Deployed and source
+matcher hashes agree. Plan0109 isolates prevention tests/fix in a clean worktree;
+originals, native associations and unrelated dirty work remain unchanged.
+
+Plan0109 verification: minimal generic-match, exact-priority, ambiguity, number-boundary and reverse-generic regressions were observed red before their corrective slices. `python -m pytest tests/test_legacy_transcript_import.py tests/test_legacy_media_link.py -q` passes19 focused tests under the existing project virtualenv. Replaying the pristine origin/main matcher in an isolated pytest process makes both new import/link caller regressions fail (2failed), proving that they catch persisted wrong associations rather than merely absence of a crash. A no-apply CLI smoke rejects the generic short-media candidate and leaves media_path empty. The native API check remains red for historical data; originals and bindings were not mutated. The shared matcher is the confirmed cause of the legacy false association pattern; which historical caller performed each write is not claimed.
+
+The first commit hook stopped before lint results because pinned Ruff0.17.3 was absent from the offline uvx cache. Its empty stdout surfaced as a JSON parse error. The baseline JSON was valid. Populating the existing pinned tool cache with uvx restored the normal unmodified local check; no hook or lint policy was bypassed.
