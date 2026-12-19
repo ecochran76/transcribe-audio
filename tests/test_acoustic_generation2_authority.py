@@ -475,7 +475,30 @@ def _historical_condition_fixture(
     return manifest_path, corpus_path, p1_to_tamper, p2_to_tamper
 
 
-def test_preview_is_deterministic_replayable_and_cannot_score() -> None:
+@pytest.fixture
+def archived_p1_digest(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Model the Plan 0046 preview inputs without authorizing a successor."""
+    module = Path(generation2.audio_derivatives.__file__).resolve()
+    original = generation2.audio_derivatives.sha256_file
+
+    def digest(path: Path) -> str:
+        if Path(path).resolve() == module:
+            return "b3c71a170eca72dfd1c674499e59ca2c645622eded407809d0c2ec0e1f97896a"
+        return original(path)
+
+    monkeypatch.setattr(generation2.audio_derivatives, "sha256_file", digest)
+
+
+def test_preview_rejects_storage_successor_without_review() -> None:
+    module = Path(generation2.audio_derivatives.__file__)
+    assert hashlib.sha256(module.read_bytes()).hexdigest() == (
+        "d113434c72b95f7194568d430e13daf4371204cddc7cd3eda25047f0d5b12af3"
+    )
+    with pytest.raises(Generation2AuthorityError, match="Current preparation module authority drifted"):
+        generation2.preview_generation2_pre_reveal_authority(**_inputs())
+
+
+def test_preview_is_deterministic_replayable_and_cannot_score(archived_p1_digest) -> None:
     first = generation2.preview_generation2_pre_reveal_authority(**_inputs())
     second = generation2.preview_generation2_pre_reveal_authority(**_inputs())
     replay = generation2.replay_generation2_pre_reveal_preview(first, **_inputs())
@@ -637,7 +660,7 @@ def test_preview_rejects_every_predecessor_or_policy_drift(mutation: str) -> Non
         generation2.preview_generation2_pre_reveal_authority(**inputs)
 
 
-def test_preview_replay_rejects_any_stored_body_change() -> None:
+def test_preview_replay_rejects_any_stored_body_change(archived_p1_digest) -> None:
     preview = generation2.preview_generation2_pre_reveal_authority(**_inputs())
     forged = copy.deepcopy(preview)
     forged["will_score_trials"] = True

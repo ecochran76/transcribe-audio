@@ -2707,7 +2707,10 @@ def test_cleanup_smoke_job_summary_tolerates_bad_count_fields(tmp_path: Path) ->
     assert summary["cleanup_summary"]["delete_evidence_count"] == 0
 
 
-def test_intelligence_config_endpoint_returns_task_routing(tmp_path: Path) -> None:
+def test_intelligence_config_endpoint_returns_task_routing(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("TRANSCRIPTS_INTELLIGENCE_CONFIG", str(tmp_path / "config.json"))
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("AURACALL_BASE_URL", raising=False)
     server = transcript_api.TranscriptApiServer(
         ("127.0.0.1", 0),
         transcript_api.TranscriptApiHandler,
@@ -2715,6 +2718,7 @@ def test_intelligence_config_endpoint_returns_task_routing(tmp_path: Path) -> No
         embedding_provider="debug-hash",
         embedding_model="debug-hash",
         state_root=tmp_path / "state",
+        batch_env_file=tmp_path / "no-provider.env",
         quiet=True,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -2786,6 +2790,8 @@ def test_intelligence_config_endpoint_exposes_auracall_agent_options(tmp_path: P
 def test_intelligence_config_preview_and_apply_endpoints(tmp_path: Path, monkeypatch) -> None:
     config_path = tmp_path / "intelligence.config.json"
     monkeypatch.setenv("TRANSCRIPTS_INTELLIGENCE_CONFIG", str(config_path))
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("AURACALL_BASE_URL", raising=False)
     server = transcript_api.TranscriptApiServer(
         ("127.0.0.1", 0),
         transcript_api.TranscriptApiHandler,
@@ -2793,6 +2799,7 @@ def test_intelligence_config_preview_and_apply_endpoints(tmp_path: Path, monkeyp
         embedding_provider="debug-hash",
         embedding_model="debug-hash",
         state_root=tmp_path / "state",
+        batch_env_file=tmp_path / "no-provider.env",
         quiet=True,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
