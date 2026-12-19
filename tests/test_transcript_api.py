@@ -3794,13 +3794,17 @@ def test_batch_status_counts_prefers_provider_aggregate_counts() -> None:
 def test_prepare_first_pass_summary_endpoint_writes_dry_run_manifest(tmp_path: Path) -> None:
     store_root = tmp_path / "store"
     state_root = tmp_path / "state"
+    FakeAuraCallHandler.requests = []
+    provider = ThreadingHTTPServer(("127.0.0.1", 0), FakeAuraCallHandler)
+    base = f"http://127.0.0.1:{provider.server_port}"
     env_file = tmp_path / "auracall.env"
     env_file.write_text(
         "\n".join(
             [
-                "OPENAI_BASE_URL=http://127.0.0.1:18095/v1",
+                f"OPENAI_BASE_URL={base}/v1",
+                f"AURACALL_AGENT_CHOICES_URL={base}/config/agent-choices",
                 "OPENAI_API_KEY=test-key",
-                "AURACALL_BATCH_URL=http://127.0.0.1:18095/v1/response-batches",
+                f"AURACALL_BATCH_URL={base}/v1/response-batches",
                 "AURACALL_DISPATCH_TEAM=transcribe-audio-chatgpt-pro-pool",
                 "AURACALL_DISPATCH_MODEL=gpt-5.2-pro",
             ]
@@ -3824,6 +3828,7 @@ def test_prepare_first_pass_summary_endpoint_writes_dry_run_manifest(tmp_path: P
         quiet=True,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
+    threading.Thread(target=provider.serve_forever, daemon=True).start()
     thread.start()
     try:
         host, port = server.server_address
@@ -3851,9 +3856,12 @@ def test_prepare_first_pass_summary_endpoint_writes_dry_run_manifest(tmp_path: P
         assert manifest["model"] == "gpt-5.2-pro"
         assert manifest["batch_payload"]["metadata"]["workflow"] == "transcribe-audio-first-pass-summary"
         assert manifest["batch_payload"]["dispatch"]["team"] == "transcribe-audio-chatgpt-pro-pool"
+        assert FakeAuraCallHandler.requests == []
     finally:
         server.shutdown()
         server.server_close()
+        provider.shutdown()
+        provider.server_close()
 
 
 def test_first_pass_summary_submit_and_status_use_prepared_manifest(tmp_path: Path) -> None:
