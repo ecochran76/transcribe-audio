@@ -2130,9 +2130,9 @@ function App() {
     <main className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">tr</span>
+          <img className="brand-mark" src="/brand/transcribe-audio.svg" alt="" width="36" height="36" />
           <div>
-            <strong>Transcript Console</strong>
+            <strong>Transcribe Audio</strong>
             <small>{health.status === "ok" ? "Local API live" : "Preview data"}</small>
           </div>
         </div>

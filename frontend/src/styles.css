@@ -1603,7 +1603,7 @@ a:focus-visible {
   height: 2.05rem;
   place-items: center;
   border-radius: 0.7rem;
-  background: var(--accent);
+  background: transparent;
   color: #171810;
   font-weight: 900;
   letter-spacing: -0.08em;
