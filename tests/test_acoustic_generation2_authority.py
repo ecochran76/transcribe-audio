@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 
@@ -475,7 +476,31 @@ def _historical_condition_fixture(
     return manifest_path, corpus_path, p1_to_tamper, p2_to_tamper
 
 
-def test_preview_is_deterministic_replayable_and_cannot_score() -> None:
+@pytest.fixture
+def archived_p1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Load the byte-exact P1 from 003d3b0 for historical preview tests only."""
+    source = Path(__file__).parent / "fixtures" / "plan0046-p1.py.txt"
+    data = source.read_bytes()
+    assert hashlib.sha256(data).hexdigest() == generation2.EXPECTED_CONDITION_P1_MODULE_SHA256
+    path = tmp_path / "archived_p1.py"
+    path.write_bytes(data)
+    spec = importlib.util.spec_from_file_location("archived_p1", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(generation2, "audio_derivatives", module)
+
+
+def test_preview_rejects_storage_successor_without_review() -> None:
+    module = Path(generation2.audio_derivatives.__file__)
+    assert hashlib.sha256(module.read_bytes()).hexdigest() == (
+        "d113434c72b95f7194568d430e13daf4371204cddc7cd3eda25047f0d5b12af3"
+    )
+    with pytest.raises(Generation2AuthorityError, match="Current preparation module authority drifted"):
+        generation2.preview_generation2_pre_reveal_authority(**_inputs())
+
+
+def test_preview_is_deterministic_replayable_and_cannot_score(archived_p1) -> None:
     first = generation2.preview_generation2_pre_reveal_authority(**_inputs())
     second = generation2.preview_generation2_pre_reveal_authority(**_inputs())
     replay = generation2.replay_generation2_pre_reveal_preview(first, **_inputs())
@@ -637,7 +662,7 @@ def test_preview_rejects_every_predecessor_or_policy_drift(mutation: str) -> Non
         generation2.preview_generation2_pre_reveal_authority(**inputs)
 
 
-def test_preview_replay_rejects_any_stored_body_change() -> None:
+def test_preview_replay_rejects_any_stored_body_change(archived_p1) -> None:
     preview = generation2.preview_generation2_pre_reveal_authority(**_inputs())
     forged = copy.deepcopy(preview)
     forged["will_score_trials"] = True

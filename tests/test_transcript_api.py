@@ -2707,7 +2707,10 @@ def test_cleanup_smoke_job_summary_tolerates_bad_count_fields(tmp_path: Path) ->
     assert summary["cleanup_summary"]["delete_evidence_count"] == 0
 
 
-def test_intelligence_config_endpoint_returns_task_routing(tmp_path: Path) -> None:
+def test_intelligence_config_endpoint_returns_task_routing(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("TRANSCRIPTS_INTELLIGENCE_CONFIG", str(tmp_path / "config.json"))
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("AURACALL_BASE_URL", raising=False)
     server = transcript_api.TranscriptApiServer(
         ("127.0.0.1", 0),
         transcript_api.TranscriptApiHandler,
@@ -2715,6 +2718,7 @@ def test_intelligence_config_endpoint_returns_task_routing(tmp_path: Path) -> No
         embedding_provider="debug-hash",
         embedding_model="debug-hash",
         state_root=tmp_path / "state",
+        batch_env_file=tmp_path / "no-provider.env",
         quiet=True,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -2786,6 +2790,8 @@ def test_intelligence_config_endpoint_exposes_auracall_agent_options(tmp_path: P
 def test_intelligence_config_preview_and_apply_endpoints(tmp_path: Path, monkeypatch) -> None:
     config_path = tmp_path / "intelligence.config.json"
     monkeypatch.setenv("TRANSCRIPTS_INTELLIGENCE_CONFIG", str(config_path))
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("AURACALL_BASE_URL", raising=False)
     server = transcript_api.TranscriptApiServer(
         ("127.0.0.1", 0),
         transcript_api.TranscriptApiHandler,
@@ -2793,6 +2799,7 @@ def test_intelligence_config_preview_and_apply_endpoints(tmp_path: Path, monkeyp
         embedding_provider="debug-hash",
         embedding_model="debug-hash",
         state_root=tmp_path / "state",
+        batch_env_file=tmp_path / "no-provider.env",
         quiet=True,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -3787,13 +3794,17 @@ def test_batch_status_counts_prefers_provider_aggregate_counts() -> None:
 def test_prepare_first_pass_summary_endpoint_writes_dry_run_manifest(tmp_path: Path) -> None:
     store_root = tmp_path / "store"
     state_root = tmp_path / "state"
+    FakeAuraCallHandler.requests = []
+    provider = ThreadingHTTPServer(("127.0.0.1", 0), FakeAuraCallHandler)
+    base = f"http://127.0.0.1:{provider.server_port}"
     env_file = tmp_path / "auracall.env"
     env_file.write_text(
         "\n".join(
             [
-                "OPENAI_BASE_URL=http://127.0.0.1:18095/v1",
+                f"OPENAI_BASE_URL={base}/v1",
+                f"AURACALL_AGENT_CHOICES_URL={base}/config/agent-choices",
                 "OPENAI_API_KEY=test-key",
-                "AURACALL_BATCH_URL=http://127.0.0.1:18095/v1/response-batches",
+                f"AURACALL_BATCH_URL={base}/v1/response-batches",
                 "AURACALL_DISPATCH_TEAM=transcribe-audio-chatgpt-pro-pool",
                 "AURACALL_DISPATCH_MODEL=gpt-5.2-pro",
             ]
@@ -3817,6 +3828,7 @@ def test_prepare_first_pass_summary_endpoint_writes_dry_run_manifest(tmp_path: P
         quiet=True,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
+    threading.Thread(target=provider.serve_forever, daemon=True).start()
     thread.start()
     try:
         host, port = server.server_address
@@ -3844,9 +3856,12 @@ def test_prepare_first_pass_summary_endpoint_writes_dry_run_manifest(tmp_path: P
         assert manifest["model"] == "gpt-5.2-pro"
         assert manifest["batch_payload"]["metadata"]["workflow"] == "transcribe-audio-first-pass-summary"
         assert manifest["batch_payload"]["dispatch"]["team"] == "transcribe-audio-chatgpt-pro-pool"
+        assert FakeAuraCallHandler.requests == []
     finally:
         server.shutdown()
         server.server_close()
+        provider.shutdown()
+        provider.server_close()
 
 
 def test_first_pass_summary_submit_and_status_use_prepared_manifest(tmp_path: Path) -> None:

@@ -78,7 +78,9 @@ def _build_fixture(
             recording_id=f"recording-{index}",
             speaker="A",
         )
-        result = transcript_store.ingest_artifact(transcript, root=store_root)
+        result = transcript_store.ingest_artifact(
+            transcript, root=store_root, embedding_provider="debug-hash", embedding_model="debug-hash"
+        )
         gold_id = f"gold-{index}"
         gold_path = gold_dir / f"{gold_id}.json"
         gold = {
