@@ -4,6 +4,66 @@ This context defines the language used to identify anonymous speakers from
 transcript clues and source-attributed information before interpreting the
 conversation as a whole.
 
+## Recording Storage Lifecycle
+
+**Independent Recording Replica**:
+A verified exact source copy with reviewed durable custody outside the cold
+archive's failure domain. An operator-confirmed peer-replicated share can qualify
+when its actual remote mount and the particular file's bytes/identity are verified.
+_Avoid_: A second pathname alone, unverified replication coverage
+
+**Canonical Recording Source**:
+The retained original captured media for a recording, including its original video
+when present. Its identity is preserved when its storage location changes.
+_Avoid_: Processing audio derivative, playback cache
+
+**Processing Audio Derivative**:
+An audio representation prepared from a recording for transcription or diarization.
+It belongs to the source recording and does not establish a new recording identity.
+_Avoid_: Canonical recording source, upload audio derivative
+
+**Recording Placement Migration**:
+A change in where retained recording media resides while its byte identity,
+recording identity and retention obligation remain unchanged.
+_Avoid_: Source erasure, recording replacement
+
+**Media Placement Retirement**:
+Removal of one media copy after the recording's placement and recovery obligations
+remain satisfied elsewhere. It does not erase the recording or end retention of
+its processing derivative.
+_Avoid_: Source erasure, derivative retirement
+
+**Derivative Retirement**:
+The end of persistent retention for a completed processing derivative after its
+publication and recovery obligations are verified, while its source and provenance
+remain retained.
+_Avoid_: Source erasure, checkpoint reset
+
+**Recording Media Placement**:
+The location of one retained copy of a recording source or processing derivative.
+A different placement does not establish a different recording or media identity.
+_Avoid_: Recording, source affinity
+
+**Independent Recording Replica**:
+A verified durable copy of a canonical recording source whose failure domain is
+separate from the destination holding another retained copy.
+_Avoid_: Unverified source path, same-device duplicate
+
+**Cold-Copy Recovery**:
+Recovery of a processing derivative from its retained exact bytes in the historical
+media store.
+_Avoid_: Derivative reconstruction, retranscription
+
+**Derivative Reconstruction**:
+Recreation of a processing derivative from its retained canonical source and
+preparation recipe, verified against the expected byte identity.
+_Avoid_: Retranscription, inference replay
+
+**Unclassified Recording Media**:
+Media whose ownership, retained role or reference relationships have not been
+reconciled and therefore do not establish disposal eligibility.
+_Avoid_: Garbage, expired recording
+
 ## Upload Preparation
 
 **Upload Audio Derivative**:

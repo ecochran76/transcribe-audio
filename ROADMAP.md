@@ -1486,6 +1486,40 @@ Plan0016 CLOSED; tickets0236–0242 DONE locally. Fullapp1402PASS/4skips and
 core420OK/49skips. These guardrails support the stillOPEN Plan0095 qualification;
 TTS/modelacceptance and backlogactivation remain separate.
 
+## P11 | Storage Lifecycle And Initial Migration
+
+State: CLOSED
+
+Current State: Plan0097 and tickets0098-0103 are CLOSED; Plan0104 is now CLOSED.
+The accepted lifecycle contract, ADR0006/0007 and replicated-share proof support
+preserve byte identity, recovery, ownership and source-erasure fences. Installed
+runtime7aa8757 is qualified at the actual API and both watchers.405 historical WAVs
+and826 matched canonical originals retired from NVMe after verified HDD publication;
+all896 frozen identities are unchanged. Original-media exclusive recovery is
+163,138,289,664 bytes (151.9GiB); cumulative201,650,774,016 bytes (187.8GiB).
+Seven unmatched originals and unqualified derivative placements remain protected.
+Actual cold range playback and exact WAV/checkpoint access passed. Hourly backup,
+rotation and maintenance are enabled/active with prior verified isolated restore
+and first scheduled-run evidence. StableTime qualification losses paused dependent
+work; bounded fresh-evidence recovery completed migration without relaxing policy.
+This is operational placement/retention (level3); sustained long-term footprint and
+replication dependability remain ongoing evidence rather than a completed vision.
+Speech Receipts and historical evaluation-bundle archival remain separate scope;
+the unqualified managed profile stays disabled at the shared-owner boundary.
+
+Plans:
+
+- `docs/dev/plans/0097-2026-11-19-storage-lifecycle-and-initial-migration.md`
+- `docs/dev/plans/0104-2026-11-19-replicated-share-source-migration.md`
+
+Definition of Done:
+
+- Storage ownership, canonical-source retention, derivative lifecycle, tier access
+  and unattended authority are explicit accepted decisions.
+- Initial migration and recurring automation have independent bounded acceptance
+  criteria, recovery paths and observable storage budgets.
+- Replay and source-erasure contracts remain coherent across storage tiers.
+
 ## Conservative legacy recording association | 2026-12-10
 
 Plan0109 in `docs/dev/plans/0109-2026-12-10-legacy-media-source-matching.md` is open

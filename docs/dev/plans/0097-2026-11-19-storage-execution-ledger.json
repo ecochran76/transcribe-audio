@@ -1,0 +1,328 @@
+{
+  "spec": "docs/dev/plans/0097-2026-11-19-recording-storage-spec.md",
+  "contract": "docs/recording-storage-lifecycle.md",
+  "integration_branch": "implement/storage-lifecycle-0097",
+  "base": "d325e60abde054d2b0e201288422e1b83d8efa36",
+  "review_fixed_point_proposal": "d325e60abde054d2b0e201288422e1b83d8efa36",
+  "review_runs": 1,
+  "post_review_tdd_runs": 1,
+  "tickets": [
+    {
+      "id": "0098",
+      "path": "docs/dev/plans/0098-2026-11-19-journaled-media-placement.md",
+      "title": "Journaled media placement and verified migration",
+      "blockers": [],
+      "state": "validated",
+      "tracker_state": "complete",
+      "owned_paths": [
+        "storage_catalog.py",
+        "tests/test_storage_catalog.py"
+      ],
+      "worker": "primary",
+      "worktree": "/home/ecochran76/worktrees/transcribe-storage-design-20261119",
+      "base": "ebb648b9096afd318d1e4c2b9efc6625eedb0009",
+      "result_sha": "737d17c",
+      "validation": [
+        {
+          "command": "existing .venv/bin/python -m pytest -q tests/test_storage_catalog.py tests/test_storage_policy.py tests/test_storage_backups.py",
+          "result": "38 passed"
+        },
+        {
+          "command": "commit fast checks: lint-only, policy pointers, two local-check tests",
+          "result": "passed"
+        }
+      ],
+      "integration_tip": "7043574b5f776d92eb2ceb58f89ceb5ae30b4fdd"
+    },
+    {
+      "id": "0099",
+      "path": "docs/dev/plans/0099-2026-11-19-retention-policy-and-budgets.md",
+      "title": "Classify retention eligibility and reserve bounded scratch",
+      "blockers": [],
+      "state": "validated",
+      "tracker_state": "complete",
+      "owned_paths": [
+        "storage_policy.py",
+        "tests/test_storage_policy.py"
+      ],
+      "worker": "/root/storage_policy_0099",
+      "worktree": "/home/ecochran76/worktrees/transcribe-storage-policy-0099",
+      "base": "ebb648b9096afd318d1e4c2b9efc6625eedb0009",
+      "result_sha": "b406026",
+      "validation": [
+        {
+          "command": "existing .venv/bin/python -m pytest -q tests/test_storage_catalog.py tests/test_storage_policy.py tests/test_storage_backups.py",
+          "result": "38 passed"
+        },
+        {
+          "command": "commit fast checks: lint-only, policy pointers, two local-check tests",
+          "result": "passed"
+        }
+      ],
+      "integration_tip": "7043574b5f776d92eb2ceb58f89ceb5ae30b4fdd"
+    },
+    {
+      "id": "0100",
+      "path": "docs/dev/plans/0100-2026-11-19-verified-snapshots-and-restore.md",
+      "title": "Verified compressed snapshots, rotation and isolated restore",
+      "blockers": [],
+      "state": "validated",
+      "tracker_state": "complete",
+      "owned_paths": [
+        "storage_backups.py",
+        "tests/test_storage_backups.py"
+      ],
+      "worker": "/root/storage_backups_0100",
+      "worktree": "/home/ecochran76/worktrees/transcribe-storage-backups-0100",
+      "base": "ebb648b9096afd318d1e4c2b9efc6625eedb0009",
+      "result_sha": "2954253",
+      "validation": [
+        {
+          "command": "existing .venv/bin/python -m pytest -q tests/test_storage_catalog.py tests/test_storage_policy.py tests/test_storage_backups.py",
+          "result": "38 passed"
+        },
+        {
+          "command": "commit fast checks: lint-only, policy pointers, two local-check tests",
+          "result": "passed"
+        }
+      ],
+      "integration_tip": "7043574b5f776d92eb2ceb58f89ceb5ae30b4fdd"
+    },
+    {
+      "id": "0101",
+      "path": "docs/dev/plans/0101-2026-11-19-storage-aware-media-consumers.md",
+      "title": "Preserve playback and processing across tier migration",
+      "blockers": [
+        "0098"
+      ],
+      "state": "validated",
+      "tracker_state": "complete",
+      "owned_paths": [
+        "transcript_store.py",
+        "transcript_api.py",
+        "managed_recording_cli.py",
+        "managed_recording.py",
+        "acoustic_evaluation_corpus.py",
+        "acoustic_audio_derivatives.py",
+        "speech_source_erasure.py",
+        "recording_source_guard.py",
+        "tests/test_storage_consumers.py"
+      ],
+      "worker": "/root/storage_consumers_0101",
+      "worktree": "/home/ecochran76/worktrees/transcribe-storage-consumers-0101",
+      "base": "4bda2a099d990f03673d850d43c66e68eec0085a",
+      "result_sha": "7d3909807839ec70c27aafb22e5e711305a62942",
+      "validation": [
+        {
+          "command": "installed qualification PYTHONPATH; main .venv/bin/python -m pytest -q tests/test_storage_catalog.py tests/test_storage_policy.py tests/test_storage_backups.py tests/test_storage_consumers.py",
+          "result": "44 passed in18.68s"
+        },
+        {
+          "command": "worker relevant existing consumer selection",
+          "result": "67 passed,1existing opt-in Speech skip; outside scope"
+        },
+        {
+          "command": "commit fast checks",
+          "result": "passed"
+        }
+      ],
+      "integration_tip": "04a320ad83659229bffe0de9beca5b2ffd5f99b9"
+    },
+    {
+      "id": "0102",
+      "path": "docs/dev/plans/0102-2026-11-19-bounded-storage-maintenance.md",
+      "title": "Operator CLI and bounded recurring storage maintenance",
+      "blockers": [
+        "0098",
+        "0099",
+        "0100",
+        "0101"
+      ],
+      "state": "validated",
+      "tracker_state": "complete",
+      "owned_paths": [
+        "storage_maintenance.py",
+        "scripts/storage_maintenance.py",
+        "scripts/install_storage_maintenance.py",
+        "systemd/transcribe-storage-maintenance.service",
+        "systemd/transcribe-storage-maintenance.timer",
+        "tests/test_storage_maintenance.py",
+        "storage_catalog.py",
+        "storage_backups.py",
+        "storage_access.py",
+        "managed_recording.py",
+        "managed_recording_cli.py",
+        "transcript_store.py",
+        "storage_admission.py",
+        "tests/test_storage_admission.py"
+      ],
+      "worker": "/root/storage_maintenance_0102",
+      "worktree": "/home/ecochran76/worktrees/transcribe-storage-maintenance-0102",
+      "base": "b54d69f57c83167e24e95c69571104bfe3e82561",
+      "result_sha": "b436cd3f7b9a1c0185a42394f672c87308f75ba3",
+      "validation": [
+        {
+          "command": "installed qualification PYTHONPATH; main .venv/bin/python -m pytest -q tests/test_storage_catalog.py tests/test_storage_policy.py tests/test_storage_backups.py tests/test_storage_consumers.py tests/test_storage_maintenance.py tests/test_storage_admission.py tests/test_managed_recording.py",
+          "source": "b879664",
+          "result": "75passed in17.90s"
+        },
+        {
+          "command": "same interpreter/PYTHONPATH -m pytest -q tests/test_storage_admission.py",
+          "source": "5f08a65",
+          "result": "4passed in2.78s; actual bounded CPU decode/staging+synthetic local service publication/resume"
+        },
+        {
+          "command": "producer vertical red tests for blob,staging,decode admission",
+          "result": "each failed before corresponding hook; nowgreen"
+        },
+        {
+          "command": "commit fast checks and git diff --check",
+          "result": "passed"
+        }
+      ],
+      "integration_tip": "5f08a65",
+      "coordinator_commits": [
+        "1ceaec0",
+        "5f08a65"
+      ]
+    },
+    {
+      "id": "0103",
+      "path": "docs/dev/plans/0103-2026-11-19-initial-storage-migration.md",
+      "title": "Install and account for direct initial migration",
+      "blockers": [
+        "0102"
+      ],
+      "state": "validated",
+      "tracker_state": "complete",
+      "owned_paths": [
+        "scripts/initial_storage_migration.py",
+        "tests/test_initial_storage_migration.py",
+        "docs/storage-operations.md"
+      ],
+      "worker": "/root/storage_native_recovery",
+      "worktree": "/home/ecochran76/worktrees/transcribe-storage-initial-0103",
+      "base": "88e42cbf6919afc711457999c274e5497d56f167",
+      "result_sha": "fcb0338f198bddd22f47200cc822a07e2e437f1e",
+      "validation": [
+        {
+          "command": "existing main .venv Python, installed qualification PYTHONPATH; focused storage/catalog/policy/backup/consumer/maintenance/admission/initial/managed/Assembly selection",
+          "source": "fcb0338f198bddd22f47200cc822a07e2e437f1e",
+          "result": "105 passed in 28.56s; prior coordinator evidence; native acceptance remains pending"
+        },
+        {
+          "command": "native direct three bounded passes; installed API range and exact WAV recovery; strict snapshot plus isolated restore; timer/service readback",
+          "source": "fcb0338f198bddd22f47200cc822a07e2e437f1e",
+          "result": "405/405 eligible WAV placements retired; 38512484352 exclusive bytes recovered; 896 frozen files unchanged; 48 unqualified WAV placements and 832 canonical NVMe paths retained; backup and 2/2 sampled-media drill passed; hourly enabled/active, first calendar run pending",
+          "evidence": "private operator storage runtime native-acceptance.json and linked receipts; finishing coordinator independently checked acceptance/access/backup/drill/orphan custody/timer readbacks"
+        }
+      ],
+      "phase": "native_accepted"
+    }
+  ],
+  "tip": "fe71dc0ff95685b6af0e6536ef91d64da7229fee",
+  "review_fixed_point": "d325e60abde054d2b0e201288422e1b83d8efa36",
+  "review_fixed_point_status": "assumed_design_baseline_after_unanswered_optional_question_not_user_approved",
+  "worker_custody": {
+    "status": "all_six_completed_worker_checkouts_removed",
+    "evidence": "Matching local and remote archive/storage-{0099,0100,0101,0102,admission}-20261119 refs verified; five checkouts clean and no /proc references; normal git worktree remove. Integration and active initial-migration checkouts retained. Initial0103 branch c7beaf06b343ef02b5f80fc8fed2538c986023fb archived locally/remotely as archive/storage-0103-20261119; clean/no /proc references; checkout removed normally. Only integration and unrelated dirty main remain."
+  },
+  "native_acceptance": {
+    "status": "passed",
+    "source_commit": "fcb0338f198bddd22f47200cc822a07e2e437f1e",
+    "retired_completed_wav_count": 405,
+    "retired_completed_wav_logical_bytes": 38510170984,
+    "exclusive_blocks_recovered_bytes": 38512484352,
+    "filesystem_free_bytes_at_acceptance": 353962602496,
+    "held_wav_placements": 48,
+    "canonical_nvme_paths_retained": 832,
+    "frozen_files_unchanged": 896,
+    "timer": "enabled_active_first_calendar_run_pending",
+    "backup_restore": "passed_864_catalog_references_832_canonical_paths_2_media_hash_samples",
+    "managed_future_profile": "prepared_unqualified_disabled",
+    "private_evidence": "operator storage runtime native-acceptance.json and linked per-file receipts"
+  },
+  "review_mode": "one_broad_two_axis_pass",
+  "review_target": "876fb12d5b1d9fee17a1cc45c323e0e752ae656f",
+  "review_report": "docs/dev/plans/0097-2026-11-19-storage-review.md",
+  "review_stage": "complete",
+  "review_findings": {
+    "standards_blocking": 0,
+    "standards_nonblocking": 2,
+    "spec_blocking": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+      "R9"
+    ],
+    "spec_nonblocking": [
+      "B1"
+    ],
+    "resolved_spec_blocking": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+      "R9"
+    ],
+    "open_spec_blocking": []
+  },
+  "post_review_validation": {
+    "tier": "focused",
+    "result": "113 passed in25.58s",
+    "validated_code_sha256": "bdf961783e1b4d33d8ec0d8c08b8109edd7e35e9f6050288dcc1b8d62d5a4df2",
+    "lint": "zero new;56 accepted legacy",
+    "hosted_ci": "not run; local Linux/Python checks satisfy operator policy",
+    "review_mode": "closed_world_accepted_findings_and_immediate_regressions",
+    "source_commit": "fe71dc0ff95685b6af0e6536ef91d64da7229fee",
+    "additional_affected_check": {
+      "command": ".venv/bin/python -m pytest -q tests/test_speech_source_erasure.py",
+      "first_result": "6 passed,1 skipped,1 failed: existing test intercepted removed shutil.copy2 seam",
+      "resolution": "existing test now pauses actual external atomic-publish filesystem boundary; runtime code unchanged",
+      "result": "7 passed,1 skipped in6.39s; optional actual Speech integration outside scope"
+    }
+  },
+  "native_upgrade": {
+    "status": "passed",
+    "source_commit": "fe71dc0ff95685b6af0e6536ef91d64da7229fee",
+    "controller_generation": "721f289c3132bd32a0b1d9c456f96c0d55fb56ad1b8e22072488848d79cdce93",
+    "product_files_verified": 700,
+    "consumer_files_reverified": 20,
+    "retired_wav_count": 405,
+    "held_wav_placements": 48,
+    "canonical_paths_current": 833,
+    "original_832_canonical_paths_preserved": true,
+    "new_live_canonical_bytes": 65951489,
+    "frozen_files_unchanged": 896,
+    "exclusive_blocks_recovered_bytes": 38512484352,
+    "filesystem_free_bytes_at_upgrade": 350433570816,
+    "timer": "enabled_active_first_scheduled_maintenance_complete",
+    "backup_restore": "prior_verified_snapshot_and_drill_preserved_no_forced_repeat",
+    "private_evidence": "operator storage runtime native-review-upgrade-verification.json/native-acceptance.json and linked receipts",
+    "primary_verification": "actual API200/current fe71 cmdline;20consumerhashes/configSHA match;timerenabledactive readback",
+    "first_scheduled_run": {
+      "receipt_id": "adfd66da7af44ebf83aed6c7182d19a4",
+      "written_bytes": 2617421824,
+      "read_bytes": 4655071447,
+      "backup_snapshot": "af2a9c8dbe8149f19e1ad9ae30eca6ca",
+      "monthly_drill": "not_due",
+      "item_count": 1238,
+      "private_evidence": "operator storage runtime first-scheduled-run-verification.json"
+    },
+    "filesystem_free_bytes_after_first_run": 353097248768
+  },
+  "memory_disposition": {
+    "disposition": "forbidden",
+    "reason": "Developer instruction permits memory capture only on explicit request; none was given",
+    "receipt": "private operator storage runtime memory-disposition.json"
+  }
+}

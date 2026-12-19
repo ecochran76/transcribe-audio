@@ -18825,6 +18825,239 @@ closed-ticket ledger live there under qualification. Private service configs wer
 checked for references to retiring worktrees; none found. Installed releases,
 405verified outputs,7held cases,resource limits and paused Speech remain unchanged.
 
+## Turn 444 | 2026-11-19
+
+Started the operator-requested grill-with-docs interview for intentional initial
+migration and future automated storage lifecycle. Plan0097/P11 is PLANNED with five
+pending foundation decisions and an explicit dependent design tree. Existing
+CONTEXT.md remains the domain glossary; no ADR has been accepted by implication.
+
+Read-only discovery identified ADR0005 intermediate-evidence preservation and
+Plan0089 recording-source erasure as contracts to reconcile. Isolated documentation
+custody on design/transcribe-storage-lifecycle-20261119 preserves unrelated dirty
+frontend and research work in the original checkout. No migration, deletion,
+service/model operation or failed-recording retry occurred. Progress:
+blocker_reduction; awaiting foundation answers. Graph-memory disposition:
+forbidden, because no memory update was requested.
+
+## Turn 445 | 2026-11-19
+
+The operator accepted Plan0097 Q1-Q5 ("yes all") and explicitly reserved Speech
+Receipts for a separate spec. Added accepted lifecycle terms to CONTEXT.md and
+ADR0006, qualifying ADR0005 only for terminal intermediate retention with verified
+publication/recovery and retained canonical sources/provenance. P11 remains PLANNED;
+Q6-Q11 recovery and operating decisions are pending. No runtime action occurred.
+
+Bounded read-only discovery found SQLite-only implemented backups and retained-byte
+replay rather than reconstruction, plus a bounded source-owner size contract that
+must not be misrepresented as general large-media erasure acceptance. These findings
+inform the next frontier, not an implementation claim. Progress: outcome_progress
+for design acceptance. Memory disposition: forbidden; no memory update requested.
+
+## Turn 446 | 2026-11-19
+
+The operator accepted Plan0097 Q6-Q11 ("yes all"). Recorded stable media identity
+with owned placements, initial exact cold-copy recovery, qualified future byte-
+exact reconstruction, 48-hour completed-scratch grace, seven-day inactive unresolved
+cold movement, a 20 GiB transient budget and 100 GiB background free-space reserve,
+HDD quarantine for unclassified media, and independent canonical-source replica
+proof before last-NVMe-copy retirement. Added ADR0007 and resolved domain terms.
+
+P11 remains PLANNED. Q12-Q17 migration protocol, outage recovery, backup history,
+scheduling, bounded rollout and format scope remain pending. No media, service,
+model or installed policy changed. Progress: outcome_progress for design acceptance;
+memory disposition: forbidden, no memory update requested.
+
+## Turn 447 | 2026-11-19
+
+The operator accepted Q12-Q17 with an explicit Q16 override: no native canary and
+no 24-hour NVMe rollback hold. Updated accepted decisions and consolidated
+recording-storage-lifecycle.md: direct journaled migration after local validation,
+per-object copy/hash/catalog/recovery/ownership checks, protected source replicas,
+24hourly/7daily/4weekly metadata backups, monthly restore drill, hourly single-worker
+16GiB/30minute passes, and byte-preserving initial formats. Q11 was not revoked.
+
+No policy frontier remains. Final shared-understanding confirmation is pending
+under the invoked grilling workflow. P11 remains PLANNED; no runtime data, service
+or installed policy changed. Progress: outcome_progress for design acceptance;
+memory disposition: forbidden, no memory update requested.
+
+The bounded final source-fact/decision check found no critical contradiction. It
+confirmed Q16 removes the rollout canary/hold while Q11 and class-specific retention
+rules remain intact. Clarified placement retirement versus derivative retirement
+so successful cold placement does not acquire a new artificial NVMe hold. Manual
+documentation checks passed, including all 17 accepted ledger rows and local links.
+
+
+## Turn 448 | 2026-11-19
+
+Implemented and integrated storage tickets0098-0103 under Plan0097. All six are
+CLOSED after native acceptance of source fcb0338f198bddd22f47200cc822a07e2e437f1e:
+405 qualified WAV placements retained exactly on HDD and old NVMe copies retired,
+38,512,484,352 exclusive bytes recovered. Logical payload was 38,510,170,984 bytes;
+filesystem free space at acceptance was 353,962,602,496 bytes and remains dynamic.
+All 896 frozen identities are unchanged. All 48 unqualified WAV placements and
+832 canonical NVMe paths remain protected with explicit policy causes. No new
+backup volume, Speech/shared-model effect or provider request occurred.
+
+Actual cold API Range206 and exact WAV recovery passed. Strict backup exposed
+96 pre-existing derived orphan chunks; full rows/schema were preserved privately
+before exact transactional cleanup. Document and linked-chunk payloads were
+unchanged, foreign keys and SQLite integrity passed. Verified compressed snapshot
+and isolated monthly restore passed, checking 864 catalog references, 832 canonical
+paths and two media hashes. Hourly refresh-plus-maintenance is enabled/active; first
+calendar execution remains pending. Future managed admission remains prepared but
+unqualified/disabled; existing Assembly watchers are installed and qualified.
+
+The integration coordinator independently checked private native receipts and timer
+readback. Local source checks: 105 focused tests passed in28.56s at fcb0338; no
+hosted Actions. Five completed clean worker checkouts were removed after exact
+local/remote archival custody and no-process readback. Original dirty main retained.
+Next: exactly one two-axis review against assumed design baseline d325e60, then one
+bounded TDD remediation pass. This fixed-point assumption is not user approval.
+Progress: outcome_progress; native acceptance complete, final review still pending.
+
+
+## Turn 449 | 2026-11-19
+
+Completed the requested one Standards/Spec code review after all six storage tickets
+closed in876fb12, then one bounded TDD pass. Standards:zero blockers, README pointer
+addressed, identity-decoder refactor deferred. Spec:nine verified blockers resolved
+through public seams: fail-closed classification, disposable eviction, durable
+replica proof, origin-linked erasure hashes, outage retry preservation, current API
+identity/store, per-path accounting, bounded rotation and backup-before-migration.
+No second broad review or unrelated refactor. Final combined local selection113
+passed in25.58s, lint0new/56acceptedlegacy, policy26+fast2pass. Additional directly
+affected SourceOwner file:7passed/1opt-inSpeechskip after correcting an obsolete
+copy interceptor; no runtime behavior change. No hosted CI/provider/inference/GPU.
+
+Installed runtime fe71dc0ff95685b6af0e6536ef91d64da7229fee verified700 product
+files,20 actual consumer hashes and8 controller-file generation. Actual API/cold
+range/WAV and896 frozen identities passed. Timer enabled/active; first persistent
+catch-up started but completion remains pending. Prior verified compressed snapshot
+and isolated2sample restore proof preserved; no forced duplicate backup/drill.
+Retired405 WAV placements and38,512,484,352 exclusive bytes unchanged. Current833
+canonical NVMe paths (one new live recording) and48 unqualified WAV placements
+remain protected. Free bytes at upgrade350,433,570,816, a dynamic filesystem value.
+New managed profile remains unqualified/disabled. No D recovery copies provisioned.
+
+Plan0097/spec/P11 CLOSED with level2 migration/recovery proof; long-term unattended
+footprint remains to be measured. Six clean worker checkouts removed normally after
+exact local/remote archival custody and process checks. Integration delivery branch
+retained; unrelated dirty main preserved. Native private proof is in storage runtime
+native-review-upgrade-verification.json and linked acceptance/access/backup/restore/
+repair/hourly receipts. Progress:outcome_progress, requested bounded work complete.
+Memory disposition:forbidden; developer permits capture only on explicit request,
+and none was given. The private non-write receipt is memory-disposition.json.
+
+
+Turn449 final readback: the first real scheduled maintenance completed during
+closeout publication. Receiptadfd66da7af44ebf83aed6c7182d19a4 reports complete on
+current controller generation/configuration:1238 reconciled items,2,617,421,824
+payload-write and4,655,071,447 read bytes. Verified backupaf2a9c8dbe8149f19e1ad9ae30eca6ca
+published; monthly drill not_due. Unit success/inactive/MainPID0; timer stays
+enabled/active. Fresh NVMe free353,097,248,768 bytes (91%used). Private proof:
+first-scheduled-run-verification.json. Earlier pending observation is superseded;
+no extra backup, review or TDD pass was started.
+
+
+## Replicated-share source migration follow-up (Plan0104)
+
+Operator confirmed Syncthing/backups peer redundancy and authorized proceeding.
+Added explicit replicated_share replica proof support: exact actual remote mount
+point/filesystem/source, reviewed custody, file identity and registered hash bind
+qualification. Existing catalog still performs full replica hashes and durable
+proof/recheck before NVMe retirement. No Syncthing configuration/deletions, new
+backup provisioning, inference or shared-owner mutation. Private native worker
+found787/833 name/size/identity candidates; content verification remains pending.
+Focused public replica test observed1failure before fix, then1pass. Affected
+maintenance/catalog/initial adapter selection:46passed in10.27s with existing main
+venv and installed qualification PYTHONPATH. First invocation lacked that required
+PYTHONPATH and had45pass/1ModuleNotFoundError; corrected environment, no source fix.
+No hosted CI; no new broad review or Plan0097 remediation cycle. Runtime installation
+and per-object migration acceptance remain pending, not implied by passing tests.
+
+
+Plan0104 wake reconciliation: first durable run ended held with zero canonical
+retirements,98,206,772,202 read bytes and zero writes. All833 canonical outcomes
+reported independent_replica_custody_unqualified. Native access and896 frozen
+identities passed; timer restored. Root/native worker reproduced equal-depth
+autofs and CIFS mount entries selecting the autofs placeholder. Changed replica
+selection to match the actual file device before longest-path selection. Extended
+the same public regression with stacked autofs/CIFS: observed red. Read-only live
+check now accepts the actual CIFS replica with current consumer qualification.
+Historical run/proofs remain intact. Successor migration will reuse registrations
+and journal, preserving all prior retirement receipts. No provider operations.
+
+
+Plan0104 successor7aa8757 installed and runtime-qualified; actual replicated CIFS
+proof accepted. Durable successor parent2193706/pass2193780, invocation recorded
+privately. First4 canonical old placements genuinely retired (99,868,990 logical
+bytes), exact replica verification/custody journaled, old NVMe paths absent and
+cold copies present. Migration continues toward826 candidates; this is not terminal
+acceptance or a full recovery claim. Private first-retirements receipt and restart
+checkpoint retain evidence. Terminal wake retained on unique successor done marker;
+monitor ready but currently held for prior-wake history reconciliation, so automatic
+delivery is not yet qualified. Plan stays OPEN. No new broad review/tests/provider
+calls. Memory disposition forbidden by explicit wake boundary; no memory write.
+
+
+## Plan0104 four-pass wake reconciliation
+
+Terminal successor receipt:302/826 matched canonical originals retired,
+54,626,726,502 logical bytes; cumulativeexclusive93,140,905,984 bytes (incremental
+canonical54,628,421,632). Four passes honored16GiB writes/30min external-time limits.
+Fourth held stable_time_client_invalid_evidence; no bad response retained, so no
+outage/exact-field claim. Fresh real supportedHTTPS/v1/time responses200 finite
+qualified_live NTS2operators decoded successfully at primary/native worker.
+Cold API206/WAV and896 frozen identities passed; zero provider validation requests.
+Hourly restored active/enabled, service success/inactive on readback. Resume524
+remaining candidates under unchanged policy, reconcile one published object,
+preserve302 retirements and7 unmatched originals. PlanOPEN; source/runtime7aa8757.
+No additional sourcefix, review or tests; no provider/Speech/sharedLocalAI/memory
+writes. Memory disposition forbidden by explicit wake boundary. Private checkpoint
+and unique time-resume terminal marker record continuation separately from success.
+
+
+## Plan0104 authenticated-time recovery checkpoint
+
+The next terminal run retired344/826 cumulative matched originals,
+66,597,264,045 logical bytes; cumulative exclusive recovery105,111,683,072 bytes
+(incremental original66,599,198,720).482 matched originals remain, plus7 unmatched.
+Three30s recovery attempts preserved the same time hold. Actual captured supported
+StableTime response now establishes bound=unbounded, reason=cache_age_exceeded,
+netnod acquisition_timeout, awaiting_fresh_acquisition, evidence age300.166s beyond
+300s. This is unavailable qualified service evidence, not a malformed-client or
+proof of unrelated provider failure. Do not weaken time validation or substitute
+WSL time. Native continuation uses a bounded qualified-time recovery window before
+resuming the same per-pass limits; no service configuration or source change.
+API206/exact WAV/all896 frozen identities passed; timer restored enabled/active,
+service success/inactive. Plan staysOPEN; preserve every retired journal and the
+recorded failure. No new tests/review/inference/shared-owner/memory effects.
+Memory disposition forbidden by explicit wake boundary.
+
+
+## Plan0104 CLOSED: all matched canonical originals migrated
+
+Qualified-time recovery terminal receipt complete:826/826 matched originals
+retired,163,133,768,609 logical bytes. Original exclusive recovery163,138,289,664
+bytes (151.9GiB); cumulative with405 earlier WAVs201,650,774,016 bytes (187.8GiB).
+Six final bounded passes completed. Primary independently reconciled all826
+candidate journals/proofs and source absence/cold presence; all7 unmatched originals
+remain files on NVMe. Rechecked actual cold API206, exact WAV/hash/checkpoint/origin,
+all896 frozen identity hashes, live installed consumer qualification and actual API
+plus both watcher generation commands. No whole-corpus rehash or new restore-drill
+claim. Native runtime7aa8757; source/code tests46passed plus local commit checks.
+
+Hourly timer enabled/active and catch-up running after finalization. Fresh free
+space approximately450GiB,87%used; exclusive recovery is distinct from changing
+filesystem totals. Previous invalid-time/mount holds preserved; no predicate was
+weakened. Private final acceptance, canonical-primary-closeout-verification.json,
+native-access-verification.json and per-object catalog/accounting carry proof.
+Plan0104/P11 CLOSED; unrelated dirty main preserved. Historical evidence-bundle
+archival and Speech/shared assets remain outside this completed migration.
+Memory disposition forbidden by explicit wake instructions; zero memory writes.
+
 ## Canonical speaker assignment design | 2026-12-02
 
 The operator confirmed ADR 0006 and the scope of Plan 0105. The plan covers
