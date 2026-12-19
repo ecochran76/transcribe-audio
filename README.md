@@ -618,6 +618,8 @@ python legacy_transcript_import.py ~/HistoricalTranscripts --recursive --media-i
 
 The legacy importer supports `*Transcript.txt` and `*Transcript.docx` by default. It extracts transcript text, attempts to match nearby source recordings by basename, writes synthesized private sidecars only under `~/.transcripts/legacy-artifacts/`, marks them with `legacy_import.needs_enrichment=true`, and then sends them through the normal store ingestion path. Use `--embedding-provider ollama` for production semantic indexing, or `--embedding-provider debug-hash` only for tests/offline validation.
 
+Filename matching prefers a unique exact basename, then one unambiguous whole-word partial match. Generic stems such as `Recording`, `audio`, and `zoom_0` are usable only for a unique exact match. Weak or tied candidates remain unbound; source provenance still needs independent verification. These rules also apply to the later legacy media-link pass.
+
 Duplicate protection is enabled by default. The importer skips candidates with the same source transcript hash or the same normalized title as an existing stored transcript, and also skips duplicate hashes/titles within the same batch. Use `--no-dedupe` only for diagnostic runs where you intentionally want duplicate rows. Use `--no-media-match` when importing from large mounted Shared Drives and you want transcript indexing first, with recording/blob matching deferred to a later targeted pass.
 
 List stored transcripts that still need first-pass readouts:

@@ -117,12 +117,30 @@ def read_media_index(path: Path) -> list[Path]:
 
 
 def find_matching_media(source_path: Path, media_paths: Iterable[Path]) -> str:
+    """Return one filename candidate without guessing through weak or tied names."""
     base = transcript_base_name(source_path).lower()
-    for candidate in media_paths:
+    candidates = list(media_paths)
+    exact = {
+        str(candidate.resolve())
+        for candidate in candidates
+        if candidate.stem.lower() == base
+    }
+    if exact:
+        return next(iter(exact)) if len(exact) == 1 else ""
+    generic_stems = {"recording", "my recording", "audio", "video", "zoom_0"}
+    if base in generic_stems:
+        return ""
+    matches: set[str] = set()
+    for candidate in candidates:
         candidate_base = candidate.stem.lower()
-        if candidate_base == base or base in candidate_base or candidate_base in base:
-            return str(candidate.resolve())
-    return ""
+        if candidate_base in generic_stems:
+            continue
+        if (
+            re.search(r"(?<!\w)" + re.escape(base) + r"(?!\w)", candidate_base)
+            or re.search(r"(?<!\w)" + re.escape(candidate_base) + r"(?!\w)", base)
+        ):
+            matches.add(str(candidate.resolve()))
+    return next(iter(matches)) if len(matches) == 1 else ""
 
 
 def legacy_candidate_paths(

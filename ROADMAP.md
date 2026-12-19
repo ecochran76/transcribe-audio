@@ -1485,3 +1485,10 @@ Qualification environment actions delivered | 2026-11-12: Plan0096 and LocalAI
 Plan0016 CLOSED; tickets0236–0242 DONE locally. Fullapp1402PASS/4skips and
 core420OK/49skips. These guardrails support the stillOPEN Plan0095 qualification;
 TTS/modelacceptance and backlogactivation remain separate.
+
+## Conservative legacy recording association | 2026-12-10
+
+Plan0109 in `docs/dev/plans/0109-2026-12-10-legacy-media-source-matching.md` is open
+under P01/P08. It prevents weak or ambiguous filename candidates from becoming
+claimed originals. Historical association repair remains separately qualified;
+this lane does not authorize rewriting recordings or inventing source identity.
